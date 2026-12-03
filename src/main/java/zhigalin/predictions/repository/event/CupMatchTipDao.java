@@ -13,6 +13,7 @@ import org.springframework.context.annotation.DependsOn;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import zhigalin.predictions.model.predict.TipEvent;
 import zhigalin.predictions.panic.PanicSender;
 import zhigalin.predictions.recommender.CupOddsModel;
 
@@ -140,16 +141,27 @@ public class CupMatchTipDao {
     }
 
     public List<int[]> findFinishedTipResults() {
+        return findFinishedTipEvents().stream()
+                .map(e -> new int[]{e.tipHome(), e.tipAway(), e.actualHome(), e.actualAway()})
+                .toList();
+    }
+
+    public List<TipEvent> findFinishedTipEvents() {
         String sql = """
-                SELECT t.home_score AS tip_home, t.away_score AS tip_away,
+                SELECT COALESCE(c.finished_at, c.starts_at) AS at, c.id AS sequence,
+                       t.home_score AS tip_home, t.away_score AS tip_away,
                        c.home_score AS actual_home, c.away_score AS actual_away
                 FROM cup_match_tip t
                 JOIN cup_match c ON c.id = t.cup_match_id
                 WHERE c.status = 'ft' AND c.home_score IS NOT NULL AND c.away_score IS NOT NULL
+                ORDER BY COALESCE(c.finished_at, c.starts_at) NULLS LAST, c.id
                 """;
-        return namedParameterJdbcTemplate.query(sql, new MapSqlParameterSource(), (rs, rowNum) -> new int[]{
+        return namedParameterJdbcTemplate.query(sql, new MapSqlParameterSource(), (rs, rowNum) -> new TipEvent(
+                rs.getTimestamp("at") != null ? rs.getTimestamp("at").toLocalDateTime() : null,
+                rs.getLong("sequence") + 1_000_000_000L,
                 rs.getInt("tip_home"), rs.getInt("tip_away"),
-                rs.getInt("actual_home"), rs.getInt("actual_away")});
+                rs.getInt("actual_home"), rs.getInt("actual_away"),
+                true));
     }
 
     public Map<Integer, LocalDateTime> updatedAtByCupMatchIds(Collection<Integer> cupMatchIds) {
@@ -169,7 +181,10 @@ public class CupMatchTipDao {
         if (cupMatchIds == null || cupMatchIds.isEmpty()) {
             return result;
         }
-        String sql = "SELECT cup_match_id, home_score, away_score FROM cup_match_tip WHERE cup_match_id IN (:ids)";
+        String sql = """
+                SELECT cup_match_id, home_score, away_score FROM cup_match_tip
+                WHERE cup_match_id IN (:ids) AND home_score IS NOT NULL AND away_score IS NOT NULL
+                """;
         namedParameterJdbcTemplate.query(sql, new MapSqlParameterSource("ids", cupMatchIds), rs -> {
             result.put(rs.getInt("cup_match_id"), new int[]{rs.getInt("home_score"), rs.getInt("away_score")});
         });

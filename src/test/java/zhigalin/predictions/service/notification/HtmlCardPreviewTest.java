@@ -148,40 +148,42 @@ class HtmlCardPreviewTest {
                 outDir.resolve("reminder-tot-ast-week-bonus.png"));
 
         List<Result> results = List.of(
+                new Result("AI", "2:1", 4, false, true),
                 new Result("nik", "2:1", 3),
                 new Result("max", "1:1", 1),
                 new Result("alex", "2:0", 0),
                 new Result("ivan", "1:2", 0)
         );
 
-        copy(renderer.createEplResultImage(1, 50, 33, "2:1", results, "1:1"),
+        copy(renderer.createEplResultImage(1, 50, 33, "2:1", results),
                 outDir.resolve("result-epl.png"));
 
         // Scoring: EPL 4/2/1/−1; personal week-bonus 5/3/2/0/−1 (per user — badge only on their row).
         // Actual 2:1 → nik exact(5), max outcome(1), alex GD(3), ivan miss(−1), ole no-bet(−1).
         List<Result> bonusResults = List.of(
+                new Result("AI", "2:1", 4, false, true),
                 new Result("nik", "2:1", 5, true),
                 new Result("alex", "1:0", 3, true),
                 new Result("max", "2:0", 1, false),
                 new Result("ivan", "0:0", -1, false),
                 new Result("ole", "—", -1, false)
         );
-        copy(renderer.createEplResultImage(1, 47, 66, "2:1", bonusResults, "1:1"),
+        copy(renderer.createEplResultImage(1, 47, 66, "2:1", bonusResults),
                 outDir.resolve("result-epl-week-bonus.png"));
         copy(renderer.createResultImage("uefa.champions", "UCL · FULL TIME",
                         50, null, "MCI", "RMA",
                         null, "https://a.espncdn.com/i/teamlogos/soccer/500/86.png",
-                        "3:1", null, results),
+                        "3:1", results),
                 outDir.resolve("result-ucl.png"));
         copy(renderer.createResultImage("uefa.europa", "UEL · FULL TIME",
                         52, null, "CRY", "LECH",
                         null, "https://a.espncdn.com/i/teamlogos/soccer/500/2990.png",
-                        "2:0", null, results),
+                        "2:0", results),
                 outDir.resolve("result-uel.png"));
         copy(renderer.createResultImage("eng.league_cup", "CARABAO · FULL TIME",
                         50, null, "MCI", "NOR",
                         null, "https://a.espncdn.com/i/teamlogos/soccer/500/381.png",
-                        "1:0", null, results),
+                        "1:0", results),
                 outDir.resolve("result-carabao.png"));
 
         java.util.LinkedHashMap<String, Integer> weekly = new java.util.LinkedHashMap<>();
@@ -189,7 +191,7 @@ class HtmlCardPreviewTest {
         weekly.put("maxim", 10);
         weekly.put("alex", 8);
         weekly.put("ivan", 5);
-        copy(renderer.createWeeklyImage(5, weekly), outDir.resolve("weekly-results.png"));
+        copy(renderer.createWeeklyImage(5, weekly, 14), outDir.resolve("weekly-results.png"));
 
         Match sample = Match.builder()
                 .id(1)

@@ -65,30 +65,39 @@ class CardHtmlTest {
     }
 
     @Test
-    void resultCardShowsAiLineOnlyWhenPresentAndFlagsWeekBonus() {
-        ResultCard base = new ResultCard("epl", "EPL · FULL TIME", "MCI", "MUN", "", "", "2:1", null,
+    void resultCardShowsAiRowFirstAndFlagsWeekBonus() {
+        ResultCard base = new ResultCard("epl", "EPL · FULL TIME", "MCI", "MUN", "", "", "2:1",
                 List.of(new ResultLine("nik", "2:1", 3), new ResultLine("max", "1:1", 1, true)));
         String without = CardHtml.buildResultHtml(base);
-        assertFalse(without.contains("class=\"ai-line\""));
+        assertFalse(without.contains("ai-line"));
+        assertFalse(without.contains("result-line ai"));
         assertEquals(1, count(without, "<span class=\"badge-bonus\">"));
         assertTrue(without.contains("result-line week-bonus"));
 
-        ResultCard withAi = new ResultCard("epl", "x", "MCI", "MUN", "", "", "2:1", "1:1", List.of());
+        ResultCard withAi = new ResultCard("epl", "x", "MCI", "MUN", "", "", "2:1",
+                List.of(new ResultLine("AI", "1:1", 2, false, true)));
         String html = CardHtml.buildResultHtml(withAi);
-        assertTrue(html.contains("AI 1:1"));
-        assertFalse(html.contains("class=\"results\""), "no results panel for empty list");
+        assertTrue(html.contains("<div class=\"result-line ai\"><span class=\"result-who\">AI 1:1</span>"
+                + "<span class=\"pts\">2</span></div>"));
+
+        ResultCard empty = new ResultCard("epl", "x", "MCI", "MUN", "", "", "2:1", List.of());
+        assertFalse(CardHtml.buildResultHtml(empty).contains("class=\"results\""), "no results panel for empty list");
     }
 
     @Test
-    void weeklyCardTintsOnlyTopThree() {
+    void weeklyCardTintsOnlyTopThreeAndShowsAiRow() {
         WeeklyCard card = new WeeklyCard(7, List.of(
                 new WeeklyRow(1, "NIK", 12), new WeeklyRow(2, "MAX", 10),
-                new WeeklyRow(3, "ALE", 8), new WeeklyRow(4, "IVA", 5)));
+                new WeeklyRow(3, "ALE", 8), new WeeklyRow(4, "IVA", 5)), 14);
         String html = CardHtml.buildWeeklyHtml(card);
         assertTrue(html.contains("weekly-row p1"));
         assertTrue(html.contains("weekly-row p3"));
         assertFalse(html.contains("p4"));
         assertTrue(html.contains("Результаты 7 тура"));
+        assertTrue(html.contains("<div class=\"weekly-row weekly-ai\"><div class=\"weekly-login\">AI</div>"
+                + "<div class=\"weekly-pts\">14</div></div>"));
+        assertFalse(CardHtml.buildWeeklyHtml(new WeeklyCard(7, List.of()))
+                .contains("<div class=\"weekly-row weekly-ai\">"));
     }
 
     @Test

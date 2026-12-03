@@ -64,7 +64,12 @@ public final class MiniAppDtos {
         }
     }
 
-    public record LeaderboardEntry(String login, int points, Integer provisionalPoints, Integer liveDelta) {
+    public record LeaderboardEntry(
+            String login, int points, Integer provisionalPoints, Integer liveDelta, boolean ai
+    ) {
+        public LeaderboardEntry(String login, int points, Integer provisionalPoints, Integer liveDelta) {
+            this(login, points, provisionalPoints, liveDelta, false);
+        }
     }
 
     public record LeaderboardResponse(List<LeaderboardEntry> entries, Integer weekId, String title, boolean liveActive) {

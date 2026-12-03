@@ -168,6 +168,7 @@ final class CardHtml {
         StringBuilder results = new StringBuilder();
         for (ResultLine line : card.results()) {
             results.append("<div class=\"result-line")
+                    .append(line.ai() ? " ai" : "")
                     .append(line.weekBonus() ? " week-bonus" : "")
                     .append("\"><span class=\"result-who\">")
                     .append(escape(line.login())).append(" ")
@@ -177,16 +178,13 @@ final class CardHtml {
             }
             results.append("</span><span class=\"pts\">").append(line.points()).append("</span></div>");
         }
-        String ai = card.aiKickoffScore() != null && !card.aiKickoffScore().isBlank()
-                ? "<div class=\"ai-line\">AI " + escape(card.aiKickoffScore()) + "</div>"
-                : "";
         return shell(card.accent(),
                 "<div class=\"badge\">" + escape(card.badge()) + "</div>"
                 + "<h1 class=\"heading\">Матч окончен</h1>"
                 + "<div class=\"sheet hero\">"
                 + "<div class=\"hero-side\">" + img(card.homeLogoSrc())
                 + "<div class=\"code\">" + escape(card.homeCode()) + "</div></div>"
-                + "<div class=\"hero-center\"><div class=\"score\">" + escape(card.score()) + "</div>" + ai + "</div>"
+                + "<div class=\"hero-center\"><div class=\"score\">" + escape(card.score()) + "</div></div>"
                 + "<div class=\"hero-side\">" + img(card.awayLogoSrc())
                 + "<div class=\"code\">" + escape(card.awayCode()) + "</div></div>"
                 + "</div>"
@@ -203,6 +201,12 @@ final class CardHtml {
                     .append("<div class=\"weekly-place\">").append(row.place()).append("</div>")
                     .append("<div class=\"weekly-login\">").append(escape(row.login())).append("</div>")
                     .append("<div class=\"weekly-pts\">").append(row.points()).append("</div>")
+                    .append("</div>");
+        }
+        if (card.aiPoints() != null) {
+            rows.append("<div class=\"weekly-row weekly-ai\">")
+                    .append("<div class=\"weekly-login\">").append(Result.AI_LOGIN).append("</div>")
+                    .append("<div class=\"weekly-pts\">").append(card.aiPoints()).append("</div>")
                     .append("</div>");
         }
         rows.append("</div>");

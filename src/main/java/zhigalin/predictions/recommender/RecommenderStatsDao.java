@@ -11,6 +11,7 @@ import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
+import zhigalin.predictions.model.predict.TipEvent;
 import zhigalin.predictions.recommender.model.ExplanationBreakdown;
 import zhigalin.predictions.recommender.model.ExtendedTeamMetrics;
 import zhigalin.predictions.recommender.model.LeagueAveragesSnapshot;
@@ -275,9 +276,16 @@ public class RecommenderStatsDao {
     }
 
     public List<int[]> findFrozenTipResultsForCurrentSeason() {
+        return findFrozenTipEventsForCurrentSeason().stream()
+                .map(e -> new int[]{e.tipHome(), e.tipAway(), e.actualHome(), e.actualAway()})
+                .toList();
+    }
+
+    public List<TipEvent> findFrozenTipEventsForCurrentSeason() {
         return jdbcTemplate.query(
                 """
-                        SELECT mr.kickoff_home, mr.kickoff_away, m.home_score, m.away_score
+                        SELECT COALESCE(m.finished_at, m.starts_at) AS at, m.id AS sequence,
+                               mr.kickoff_home, mr.kickoff_away, m.home_score, m.away_score
                         FROM match_recommendation mr
                         JOIN match m ON m.id = mr.match_id
                         JOIN weeks w ON w.id = mr.week_id
@@ -288,11 +296,15 @@ public class RecommenderStatsDao {
                           AND m.home_score IS NOT NULL
                           AND m.away_score IS NOT NULL
                           AND w.season_id = (SELECT season_id FROM weeks WHERE is_current LIMIT 1)
+                        ORDER BY COALESCE(m.finished_at, m.starts_at) NULLS LAST, m.id
                         """,
-                (rs, rowNum) -> new int[]{
+                (rs, rowNum) -> new TipEvent(
+                        rs.getTimestamp("at") != null ? rs.getTimestamp("at").toLocalDateTime() : null,
+                        rs.getLong("sequence"),
                         rs.getInt("kickoff_home"), rs.getInt("kickoff_away"),
-                        rs.getInt("home_score"), rs.getInt("away_score")
-                }
+                        rs.getInt("home_score"), rs.getInt("away_score"),
+                        false
+                )
         );
     }
 

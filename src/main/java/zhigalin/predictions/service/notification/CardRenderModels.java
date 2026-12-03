@@ -51,17 +51,24 @@ public final class CardRenderModels {
             String homeLogoSrc,
             String awayLogoSrc,
             String score,
-            String aiKickoffScore,
             List<ResultLine> results
     ) {}
 
-    public record ResultLine(String login, String predict, int points, boolean weekBonus) {
+    public record ResultLine(String login, String predict, int points, boolean weekBonus, boolean ai) {
         public ResultLine(String login, String predict, int points) {
-            this(login, predict, points, false);
+            this(login, predict, points, false, false);
+        }
+
+        public ResultLine(String login, String predict, int points, boolean weekBonus) {
+            this(login, predict, points, weekBonus, false);
         }
     }
 
-    public record WeeklyCard(int weekId, List<WeeklyRow> rows) {}
+    public record WeeklyCard(int weekId, List<WeeklyRow> rows, Integer aiPoints) {
+        public WeeklyCard(int weekId, List<WeeklyRow> rows) {
+            this(weekId, rows, null);
+        }
+    }
 
     public record WeeklyRow(int place, String login, int points) {}
 

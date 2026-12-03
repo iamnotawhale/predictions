@@ -6,7 +6,7 @@ import zhigalin.predictions.model.event.CupMatch;
 import zhigalin.predictions.model.event.Match;
 
 /** Status-string and prediction-window rules shared by EPL and cup matches. */
-final class MatchStatus {
+public final class MatchStatus {
     private static final Set<String> CLOSED = Set.of("ft", "aet", "pen", "canc", "abd", "awrd", "wo");
     private static final Set<String> NOT_STARTED = Set.of("ns", "pst", "tbd");
     private static final Set<String> NOT_LIVE = Set.of("ns", "ft", "aet", "pen", "pst", "canc", "abd", "awrd", "wo");
@@ -29,11 +29,11 @@ final class MatchStatus {
     }
 
     /** In-play EPL match that feeds provisional week points (same gate as computeCurrentWeekProvisionalPoints). */
-    static boolean isLiveLike(Match match) {
+    public static boolean isLiveLike(Match match) {
         return match != null && isLiveLike(match.getStatus(), match.getHomeScore(), match.getAwayScore());
     }
 
-    static boolean isLiveLike(String status, Integer homeScore, Integer awayScore) {
+    public static boolean isLiveLike(String status, Integer homeScore, Integer awayScore) {
         return isLive(status)
                || (homeScore != null && awayScore != null
                    && !isFinished(status) && !"ns".equalsIgnoreCase(String.valueOf(status)));

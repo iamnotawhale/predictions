@@ -409,11 +409,11 @@
 - В `#score-modal` компактная кнопка `#modal-recommendation-section`: один tip-счёт (EV) без подписей «Для игры»/«Модель»; tip через `GET /match/{home}/{away}/recommendation`. Список тура/`AI h:a` = game tip. `#ai-modal`: **Обзор** (`analysis` — шаблон `RecommendationAnalysisWriter` или Groq после rollover), heatmap, 1X2/BTTS/OU, топ-счета. DTO `model*` остаются в API, в плашке не показываются.
 - После смены тура (`onCurrentWeekRollover` → `refreshForWeek`) один раз на `weekId` async `MatchNarrativeService` (только `ns`/`pst`/`tbd`): SoccerSTATS `matchlist/r{N}` + team snapshot/`extended` (+ `leaguepreviews` только как гейт наличия данных) → компактный line-протокол (`MatchNarrativeCompactEncoder`: `form=overall` для словесного впечатления + блок FACTS с venue xG/очки/голы как единственный источник цифр; без сезонных xPts и без PreviewLine в протоколе) → free Groq (`GROQ_API_KEY`, `GROQ_MODEL` default `qwen/qwen3.8-27b`; ровно 3 абзаца: лирика → форма с цифрами из FACTS → заключение со счётом TIP и при необходимости цифрами из FACTS; CJK — retry, затем strip иероглифов; 429 — backoff до ~4×70с; уже сохранённый groqAnalysis пропускается; пауза между матчами 2.5с) → `explanation_json.analysis` + `groqAnalysis=true`. Round из `weeks.name`, иначе id; tip-refresh Groq не вызывает; ручной повтор: `POST /api/miniapp/admin/match-narrative/generate?weekId=`; Groq-текст сохраняется при tip-refresh, если tip не сменился. Soft-fail (Cloudflare/429/нет ключа).
 - На **«Профиль» → Мои прогнозы / Разбор тура** — **kickoff**-счёт `AI h:a` всем пользователям (поля `recommendedHome/Away` из `kickoff_*`).
-- Картинка FT: `HtmlImageRenderer` RESULT (EPL + кубки с разными accent); строка `AI h:a` для EPL, если freeze есть.
+- Картинка FT: `HtmlImageRenderer` RESULT (EPL + кубки с разными accent); первой строкой списка — **`AI`** с kickoff-счётом и очками (EPL 4/2/1/−1, кубки 2/1/1/0) из frozen tip; очки ИИ нигде не хранятся, считаются на лету `PredictionService.computePoints`; нет tip — строки нет. Строка `AI h:a` из hero удалена.
 - Mini App кубки: цвета турниров на карточках; категория «Кубки» (карточки турниров, вся FT-история + матчи с сегодня и будущие); live-детали/составы/комментарии через ESPN summary по league slug; live Общий зачёт += provisional cup.
 - Утреннее уведомление «Сегодняшние матчи» / `todaypub`: HTML-карточка (EPL + кубки); отправляется и если в день только кубки.
 - Напоминание без прогноза: HTML `createReminderImage`.
-- Weekly results / «твой прогноз»: тоже `HtmlImageRenderer` (`createWeeklyImage`, `createYourPredictImage`). Telegram-график очков и JFreeChart удалены (не вызывались).
+- Weekly results / «твой прогноз»: тоже `HtmlImageRenderer` (`createWeeklyImage`, `createYourPredictImage`). В сводке тура отдельная строка **`AI`** — сумма его tip-очков по завершённым матчам тура (EPL-режим, без бонуса тура и без −1 за матч без tip); места игроков не сдвигает. Telegram-график очков и JFreeChart удалены (не вызывались).
 
 ### Калибровка рекомендатора
 Отчёт (read-only) на проде:
@@ -470,6 +470,7 @@ psql … -f deploy/recommender-calibration-report.sql
 - `Crowd Meter` удален из UI; backend-эндпоинт остаётся.
 - `Live Points Race` удалён; live-динамика встроена в зачёт (`provisionalPoints/liveDelta/liveActive`). `liveActive` = есть live EPL в текущем туре или live-кубок (не только ненулевая дельта). Очки тура в live — сырые; пол только в общем зачёте.
 - live-подсчёт очков в leaderboard учитывает `-1` и пользователей без прогноза на live/finished матчах (provisional через один `findAllByWeekId`, не N×`getByMatchPublicId`).
+- **Строка AI в leaderboard** (`Общий зачёт` и `Очки за тур`): `AiPointsService` — общий зачёт = floored сумма tip-очков по FT EPL (текущий сезон) + FT кубкам в хронологии событий, неделя = сырая сумма FT EPL тура; в live прибавляется `liveWeekPoints` + `liveCupPoints` (tip против текущего счёта). `LeaderboardEntry.ai=true`, места общие с игроками, строка подсвечена в UI. Матчи без frozen tip не дают очков; если tip'ов нет вовсе — строки AI нет (не 0). Логин `AI` — служебный: при совпадении с реальным логином строка не выводится. EPL-часть сезонная, кубковая — по всей таблице `cup_match` (как у пользователей в общем зачёте).
 - график очков по неделям: авто-шкала Y по данным; основные подписи + промежуточные линии без подписей; кубковые FT входят в снимок активной EPL-недели (`FlooredPointsService.flooredCumulativeByWeek`).
 - карточки АПЛ: ярко-фиолетовый без прогноза / тусклый фиолетовый с прогнозом (кубки — свои цвета турниров).
 - Backend `canPredict`: до `kickoff + 5 минут`; закрытые статусы `ft/aet/pen/canc/abd/awrd/wo` — нельзя.
@@ -492,6 +493,7 @@ psql … -f deploy/recommender-calibration-report.sql
 
 ### Live-блок на главной и pre-start
 - Показывает live-матчи и «скоро стартующие» за ~10 минут до kickoff (`LIVE_PRESTART_WINDOW_SECONDS`).
+- `/today` отдаёт матчи сегодняшнего дня **плюс все live-матчи независимо от даты старта** (`MatchDao.findAllTodayOrLiveMatches` / `CupMatchDao.findAllByDateOrOnline`): ночные матчи не пропадают из live-блока и списка «Сегодня» в 00:00, пока идут.
 - API отдаёт `kickoffSecondsLeft` (секунды до свистка); pre-live держится при `sec <= 0`, пока статус `ns` (фикс пропадания блока сразу после kickoff).
 - Если матч ещё не live — клик ведёт в `#score-modal`; если live — в `#live-modal`.
 - В pre-start период polling «Сегодня» ускорен до 10с.

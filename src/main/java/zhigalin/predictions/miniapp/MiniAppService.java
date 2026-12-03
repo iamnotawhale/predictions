@@ -90,7 +90,9 @@ import zhigalin.predictions.service.DataInitService;
 import zhigalin.predictions.service.event.HeadToHeadService;
 import zhigalin.predictions.service.event.MatchService;
 import zhigalin.predictions.service.event.UserWeekBonusMatchService;
+import zhigalin.predictions.service.notification.Result;
 import zhigalin.predictions.service.odds.OddsService;
+import zhigalin.predictions.service.predict.AiPointsService;
 import zhigalin.predictions.service.predict.FlooredPointsService;
 import zhigalin.predictions.service.predict.PredictionService;
 import zhigalin.predictions.service.predict.UserPredictionStatsService;
@@ -125,6 +127,7 @@ public class MiniAppService {
     private final CupMatchDao cupMatchDao;
     private final String adminChatId;
     private final TeamNewsService teamNewsService;
+    private final AiPointsService aiPointsService;
 
     public MiniAppService(
             UserService userService,
@@ -147,6 +150,7 @@ public class MiniAppService {
             UserPredictionStatsService userPredictionStatsService,
             CupMatchDao cupMatchDao,
             TeamNewsService teamNewsService,
+            AiPointsService aiPointsService,
             @Value("${chatId:}") String adminChatId
     ) {
         this.userService = userService;
@@ -169,6 +173,7 @@ public class MiniAppService {
         this.userPredictionStatsService = userPredictionStatsService;
         this.cupMatchDao = cupMatchDao;
         this.teamNewsService = teamNewsService;
+        this.aiPointsService = aiPointsService;
         this.adminChatId = adminChatId == null ? "" : adminChatId.trim();
     }
 
@@ -569,6 +574,12 @@ public class MiniAppService {
                 false, List.of(), List.of(), null, null, List.of(), List.of(), null, null, null, null, null, null);
     }
 
+    private static final Comparator<LeaderboardEntry> LEADERBOARD_ORDER = Comparator
+            .comparingInt((LeaderboardEntry e) -> e.provisionalPoints() != null
+                    ? e.provisionalPoints() : e.points())
+            .reversed()
+            .thenComparing(LeaderboardEntry::login);
+
     public LeaderboardResponse leaderboard(String telegramId, Integer weekId) {
         requireUser(telegramId);
         List<LeaderboardEntry> entries;
@@ -576,31 +587,24 @@ public class MiniAppService {
         boolean liveActive = false;
         if (weekId != null) {
             Map<String, Integer> points = predictionService.getWeeklyUsersPoints(weekId);
+            List<LeaderboardEntry> weekly = new ArrayList<>();
             if (weekId == DaoUtil.currentWeekId) {
                 liveActive = hasLiveEplInWeek(weekId);
                 Map<String, Integer> provisional = computeCurrentWeekProvisionalPoints(weekId);
-                List<LeaderboardEntry> liveEntries = new ArrayList<>();
                 for (User user : DaoUtil.USERS.values()) {
                     String login = user.getLogin();
                     int base = points.getOrDefault(login, 0);
                     int prov = provisional.getOrDefault(login, 0);
-                    int delta = prov - base;
-                    liveEntries.add(new LeaderboardEntry(login, base, prov, delta));
+                    weekly.add(new LeaderboardEntry(login, base, prov, prov - base));
                 }
+                addAiWeekEntry(weekly, weekId, true);
                 title = liveActive ? "Очки за " + weekId + " тур (live)" : "Очки за " + weekId + " тур";
-                entries = liveEntries.stream()
-                        .sorted(Comparator.comparingInt((LeaderboardEntry e) -> e.provisionalPoints() != null ? e.provisionalPoints() : e.points())
-                                .reversed()
-                                .thenComparing(LeaderboardEntry::login))
-                        .toList();
             } else {
+                points.forEach((login, pts) -> weekly.add(new LeaderboardEntry(login, pts, null, null)));
+                addAiWeekEntry(weekly, weekId, false);
                 title = "Очки за " + weekId + " тур";
-                entries = points.entrySet().stream()
-                        .sorted(Map.Entry.<String, Integer>comparingByValue().reversed()
-                                .thenComparing(Map.Entry::getKey))
-                        .map(e -> new LeaderboardEntry(e.getKey(), e.getValue(), null, null))
-                        .toList();
             }
+            entries = weekly.stream().sorted(LEADERBOARD_ORDER).toList();
         } else {
             int currentWeekId = DaoUtil.currentWeekId;
             liveActive = hasLiveEplInWeek(currentWeekId) || hasLiveCupMatches();
@@ -620,25 +624,63 @@ public class MiniAppService {
                 seasonProvisional.put(login, base + liveDelta);
                 seasonPoints.putIfAbsent(login, base);
             }
+            if (aiLoginAvailable()) {
+                Integer aiSeasonBase = aiPointsService.seasonFlooredPoints();
+                Integer aiLiveWeek = aiPointsService.liveWeekPoints(currentWeekId);
+                Integer aiLiveCup = aiPointsService.liveCupPoints();
+                if (aiSeasonBase != null || aiLiveWeek != null || aiLiveCup != null) {
+                    int base = aiSeasonBase != null ? aiSeasonBase : 0;
+                    int delta = valueOrZero(aiLiveWeek) + valueOrZero(aiLiveCup);
+                    seasonPoints.put(Result.AI_LOGIN, base);
+                    seasonProvisional.put(Result.AI_LOGIN, base + delta);
+                }
+            }
             title = liveActive ? "Общий зачёт (live)" : "Общий зачёт";
             entries = seasonProvisional.entrySet().stream()
-                    .sorted(Map.Entry.<String, Integer>comparingByValue().reversed()
-                            .thenComparing(Map.Entry::getKey))
                     .map(e -> {
                         String login = e.getKey();
                         int base = seasonPoints.getOrDefault(login, 0);
                         int provisional = e.getValue();
-                        int delta = provisional - base;
-                        return new LeaderboardEntry(login, base, provisional, delta);
+                        return new LeaderboardEntry(login, base, provisional, provisional - base);
                     })
+                    .sorted(LEADERBOARD_ORDER)
                     .toList();
         }
         return new LeaderboardResponse(entries, weekId, title, liveActive);
     }
 
+    private void addAiWeekEntry(List<LeaderboardEntry> entries, int weekId, boolean current) {
+        if (!aiLoginAvailable()) {
+            return;
+        }
+        Integer base = aiPointsService.weeklyFinishedPoints(weekId);
+        if (!current) {
+            if (base != null) {
+                entries.add(new LeaderboardEntry(Result.AI_LOGIN, base, null, null, true));
+            }
+            return;
+        }
+        Integer live = aiPointsService.liveWeekPoints(weekId);
+        if (base == null && live == null) {
+            return;
+        }
+        int finished = base != null ? base : 0;
+        int delta = live != null ? live : 0;
+        entries.add(new LeaderboardEntry(Result.AI_LOGIN, finished, finished + delta, delta, true));
+    }
+
+    private static int valueOrZero(Integer value) {
+        return value != null ? value : 0;
+    }
+
+    private static boolean aiLoginAvailable() {
+        return DaoUtil.USERS.values().stream()
+                .noneMatch(u -> u.getLogin() != null && Result.AI_LOGIN.equalsIgnoreCase(u.getLogin()));
+    }
+
     public TodayMatchesResponse todayMatches(String telegramId) {
         User user = requireUser(telegramId);
-        List<Match> matches = matchService.findAllByTodayDate();
+        List<Match> matches = matchService.findAllTodayOrLive();
         oddsService.refreshAsyncIfStale(matches);
         Map<Integer, Prediction> predictions = predictionService.predictionsByMatchForUser(
                 telegramId,
@@ -652,7 +694,8 @@ public class MiniAppService {
                     return toMatchItem(match, telegramId, prediction != null, prediction, null, weekBonus);
                 })
                 .toList());
-        List<CupMatch> cups = cupMatchDao.findAllByDate(java.time.LocalDate.now());
+        List<CupMatch> cups = cupMatchDao.findAllByDateOrOnline(
+                java.time.LocalDate.now(zhigalin.predictions.util.AppTimeZones.DISPLAY));
         if (!cups.isEmpty()) {
             Map<Integer, Prediction> cupPreds = predictionService.predictionsByCupMatchForUser(
                     telegramId, cups.stream().map(CupMatch::getId).toList());

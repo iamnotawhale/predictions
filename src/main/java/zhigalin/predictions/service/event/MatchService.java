@@ -46,6 +46,10 @@ public class MatchService {
         return sorted(matchDao.findAllTodayMatches());
     }
 
+    public List<Match> findAllTodayOrLive() {
+        return sorted(matchDao.findAllTodayOrLiveMatches());
+    }
+
     public List<Match> findAllByDate(LocalDate date) {
         return sorted(matchDao.findAllMatchesByDate(date));
     }

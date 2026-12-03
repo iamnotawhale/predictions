@@ -2,6 +2,7 @@ package zhigalin.predictions.service.event;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Objects;
 import java.util.List;
@@ -24,6 +25,7 @@ import zhigalin.predictions.service.api.EspnScoreboardClient;
 import zhigalin.predictions.service.notification.HtmlImageRenderer;
 import zhigalin.predictions.service.notification.Result;
 import zhigalin.predictions.service.predict.PredictionService;
+import zhigalin.predictions.service.predict.ScoringMode;
 import zhigalin.predictions.util.AppTimeZones;
 import zhigalin.predictions.util.DaoUtil;
 import zhigalin.predictions.util.EspnStatus;
@@ -333,7 +335,14 @@ public class CupMatchSyncService {
         String away = match.getAwayEspnCode() != null ? match.getAwayEspnCode() : "?";
         String center = nz(match.getHomeScore()) + ":" + nz(match.getAwayScore());
         List<Prediction> predictions = predictionService.getByCupMatchPublicId(match.getId());
-        List<Result> results = predictions.stream()
+        int[] aiTip = cupMatchTipService.kickoffScoresByCupMatchIds(List.of(match.getId())).get(match.getId());
+        List<Result> results = new ArrayList<>();
+        if (aiTip != null) {
+            int aiPoints = PredictionService.computePoints(
+                    ScoringMode.CUP, match.getHomeScore(), match.getAwayScore(), aiTip[0], aiTip[1]);
+            results.add(new Result(Result.AI_LOGIN, aiTip[0] + ":" + aiTip[1], aiPoints, false, true));
+        }
+        results.addAll(predictions.stream()
                 .map(p -> {
                     User user = DaoUtil.USERS.get(p.getUserId());
                     if (user == null || user.getLogin() == null) {
@@ -349,7 +358,7 @@ public class CupMatchSyncService {
                 })
                 .filter(Objects::nonNull)
                 .sorted(Comparator.comparingInt(Result::point).reversed().thenComparing(Result::login))
-                .toList();
+                .toList());
 
         String path = htmlImageRenderer.createResultImage(
                 HtmlImageRenderer.competitionAccent(match.getCompetition()),
@@ -361,7 +370,6 @@ public class CupMatchSyncService {
                 match.getHomeLogoUrl(),
                 match.getAwayLogoUrl(),
                 center,
-                null,
                 results
         );
 

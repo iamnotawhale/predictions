@@ -148,6 +148,25 @@ public class CupMatchDao {
         }
     }
 
+    public List<CupMatch> findAllByDateOrOnline(LocalDate date) {
+        try {
+            String sql = """
+                    SELECT * FROM cup_match
+                    WHERE (CAST(starts_at AS DATE) = :date
+                           OR (status IS NOT NULL
+                               AND LOWER(status) NOT IN ('ns', 'pst', 'tbd', 'ft', 'aet', 'pen',
+                                                         'canc', 'abd', 'awrd', 'wo')))
+                      AND (home_team_id IS NOT NULL OR away_team_id IS NOT NULL)
+                    ORDER BY starts_at, id
+                    """;
+            return DaoUtil.getNullableResult(() -> namedParameterJdbcTemplate.query(
+                    sql, new MapSqlParameterSource("date", date), new CupMatchMapper()));
+        } catch (Exception e) {
+            panicSender.sendPanic("Error find cup_match by date or online", e);
+            return List.of();
+        }
+    }
+
     public List<CupMatch> findAllByDate(LocalDate date) {
         try {
             String sql = """

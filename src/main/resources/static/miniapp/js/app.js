@@ -2033,7 +2033,7 @@
         }
         data.entries.forEach((e, i) => {
             const li = document.createElement('li');
-            li.className = 'list-item leaderboard-item';
+            li.className = 'list-item leaderboard-item' + (e.ai ? ' leaderboard-item-ai' : '');
             li.style.cursor = 'default';
             const shownPoints = e.provisionalPoints != null ? e.provisionalPoints : e.points;
             const liveMeta = e.provisionalPoints != null && data.liveActive

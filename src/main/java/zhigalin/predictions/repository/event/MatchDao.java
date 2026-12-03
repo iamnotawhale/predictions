@@ -167,6 +167,27 @@ public class MatchDao {
         return findAllMatchesByDate(java.time.LocalDate.now());
     }
 
+    public List<Match> findAllTodayOrLiveMatches() {
+        try {
+            String sql = """
+                    SELECT *
+                    FROM match
+                    WHERE CAST(starts_at AS DATE) = :date
+                       OR (status IS NOT NULL
+                           AND LOWER(status) NOT IN ('ns', 'pst', 'tbd', 'ft', 'aet', 'pen',
+                                                     'canc', 'abd', 'awrd', 'wo'))
+                    ORDER BY starts_at, id
+                    """;
+            MapSqlParameterSource parameters = new MapSqlParameterSource(
+                    "date", java.time.LocalDate.now(zhigalin.predictions.util.AppTimeZones.DISPLAY));
+            return DaoUtil.getNullableResult(() -> namedParameterJdbcTemplate.query(sql, parameters, new MatchMapper()));
+        } catch (Exception e) {
+            panicSender.sendPanic("Error finding today or live matches", e);
+            serverLogger.error(e.getMessage());
+            return List.of();
+        }
+    }
+
     public List<Match> findAllMatchesByDate(java.time.LocalDate date) {
         try {
             String sql = """

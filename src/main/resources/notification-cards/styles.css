@@ -52,7 +52,8 @@
 .card[data-style="broadcast"] .hero-center .score {
   color: #fff; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.45); line-height: 1;
 }
-.card[data-style="broadcast"] .ai-line { background: transparent; border: 1px solid var(--line); border-radius: 2px; }
+.card[data-style="broadcast"] .result-line.ai { border: 1px solid var(--accent); border-radius: 2px; background: rgba(255,255,255,0.05); }
+.card[data-style="broadcast"] .weekly-row.weekly-ai { border-left-color: var(--accent); }
 .card[data-style="broadcast"] .result-line { border-radius: 2px; background: rgba(255,255,255,0.05); border-color: transparent; }
 .card[data-style="broadcast"] .result-line .pts,
 .card[data-style="broadcast"] .weekly-pts { color: var(--accent-lift); }
@@ -100,7 +101,8 @@
   background: var(--accent); color: #fff; border: 2px solid var(--text); box-shadow: 3px 3px 0 var(--text);
 }
 .card[data-style="paper"] .score { color: var(--text); text-shadow: none; }
-.card[data-style="paper"] .ai-line { background: color-mix(in srgb, var(--accent) 16%, #fff); color: var(--text); border: 2px solid var(--text); }
+.card[data-style="paper"] .result-line.ai { background: color-mix(in srgb, var(--accent) 16%, #fff); border: 2px solid var(--text); }
+.card[data-style="paper"] .weekly-row.weekly-ai { background: color-mix(in srgb, var(--accent) 16%, #fff); border: 3px solid var(--text); }
 .card[data-style="paper"] .result-line { background: #faf6ee; border: 2px solid rgba(21, 18, 26, 0.18); color: var(--text); }
 .card[data-style="paper"] .result-line .pts,
 .card[data-style="paper"] .weekly-pts { color: var(--accent-lift); }
@@ -149,7 +151,8 @@
 .card[data-style="pitch"] .section-title { color: #ffd166; }
 .card[data-style="pitch"] .center-pill { background: rgba(0, 0, 0, 0.30); border: 2px solid var(--line); color: #fff; }
 .card[data-style="pitch"] .score { color: #ffd166; text-shadow: 0 6px 30px rgba(0, 0, 0, 0.5); }
-.card[data-style="pitch"] .ai-line { background: rgba(0, 0, 0, 0.30); color: var(--text); }
+.card[data-style="pitch"] .result-line.ai { background: rgba(0, 0, 0, 0.30); border-color: rgba(255, 255, 255, 0.32); }
+.card[data-style="pitch"] .weekly-row.weekly-ai { border-color: #ffd166; }
 .card[data-style="pitch"] .result-line { background: rgba(0, 0, 0, 0.22); border-color: rgba(255, 255, 255, 0.16); }
 .card[data-style="pitch"] .result-line .pts,
 .card[data-style="pitch"] .weekly-pts { color: #ffd166; }

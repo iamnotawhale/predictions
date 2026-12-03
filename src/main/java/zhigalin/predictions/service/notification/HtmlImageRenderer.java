@@ -116,7 +116,6 @@ public class HtmlImageRenderer {
             String homeLogoUrl,
             String awayLogoUrl,
             String score,
-            String aiKickoffScore,
             List<Result> results
     ) {
         ResultCard card = new ResultCard(
@@ -127,7 +126,6 @@ public class HtmlImageRenderer {
                 CardLogos.resolveLogoSrc(homeTeamId, homeLogoUrl),
                 CardLogos.resolveLogoSrc(awayTeamId, awayLogoUrl),
                 score != null ? score : "-:-",
-                aiKickoffScore,
                 toResultLines(results)
         );
         return renderHtml(CardHtml.buildResultHtml(card), card.accent());
@@ -138,8 +136,7 @@ public class HtmlImageRenderer {
             int homeTeamId,
             int awayTeamId,
             String score,
-            List<Result> results,
-            String aiKickoffScore
+            List<Result> results
     ) {
         Team home = DaoUtil.TEAMS.get(homeTeamId);
         Team away = DaoUtil.TEAMS.get(awayTeamId);
@@ -153,12 +150,15 @@ public class HtmlImageRenderer {
                 null,
                 null,
                 score,
-                aiKickoffScore,
                 results
         );
     }
 
     public String createWeeklyImage(int weekId, Map<String, Integer> usersPoints) {
+        return createWeeklyImage(weekId, usersPoints, null);
+    }
+
+    public String createWeeklyImage(int weekId, Map<String, Integer> usersPoints, Integer aiPoints) {
         if (usersPoints == null || usersPoints.isEmpty()) {
             return null;
         }
@@ -169,7 +169,7 @@ public class HtmlImageRenderer {
             String shortLogin = login.length() >= 3 ? login.substring(0, 3) : login;
             rows.add(new WeeklyRow(place++, shortLogin.toUpperCase(Locale.ROOT), e.getValue() != null ? e.getValue() : 0));
         }
-        return renderHtml(CardHtml.buildWeeklyHtml(new WeeklyCard(weekId, rows)), "epl");
+        return renderHtml(CardHtml.buildWeeklyHtml(new WeeklyCard(weekId, rows, aiPoints)), "epl");
     }
 
     public String createYourPredictImage(Match match, String predictScore) {
@@ -265,8 +265,8 @@ public class HtmlImageRenderer {
             return List.of();
         }
         return results.stream()
-                .limit(8)
-                .map(r -> new ResultLine(r.login(), r.predict(), r.point(), r.weekBonus()))
+                .limit(9)
+                .map(r -> new ResultLine(r.login(), r.predict(), r.point(), r.weekBonus(), r.ai()))
                 .toList();
     }
 

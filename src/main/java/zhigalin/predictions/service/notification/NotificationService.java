@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
@@ -35,7 +36,9 @@ import zhigalin.predictions.util.EspnKitColors;
 import zhigalin.predictions.service.event.MatchService;
 import zhigalin.predictions.service.event.UserWeekBonusMatchService;
 import zhigalin.predictions.service.odds.OddsService;
+import zhigalin.predictions.service.predict.AiPointsService;
 import zhigalin.predictions.service.predict.PredictionService;
+import zhigalin.predictions.service.predict.ScoringMode;
 import zhigalin.predictions.util.DaoUtil;
 
 @Service
@@ -57,6 +60,7 @@ public class NotificationService {
     private final ObjectMapper objectMapper;
     private final BettingRecommendationService bettingRecommendationService;
     private final UserWeekBonusMatchService userWeekBonusMatchService;
+    private final AiPointsService aiPointsService;
 
     private static final int[] REMINDER_MINUTES_BEFORE = {60, 40, 20};
 
@@ -74,7 +78,8 @@ public class NotificationService {
                                ObjectMapper objectMapper,
                                NotificationDedupDao notificationDedupDao,
                                BettingRecommendationService bettingRecommendationService,
-                               UserWeekBonusMatchService userWeekBonusMatchService) {
+                               UserWeekBonusMatchService userWeekBonusMatchService,
+                               AiPointsService aiPointsService) {
         this.matchService = matchService;
         this.cupMatchDao = cupMatchDao;
         this.predictionService = predictionService;
@@ -87,6 +92,7 @@ public class NotificationService {
         this.notificationDedupDao = notificationDedupDao;
         this.bettingRecommendationService = bettingRecommendationService;
         this.userWeekBonusMatchService = userWeekBonusMatchService;
+        this.aiPointsService = aiPointsService;
     }
 
     public boolean sendTodayMatchNotification() {
@@ -139,14 +145,18 @@ public class NotificationService {
 
         predictionService.updateByMatch(match);
         bettingRecommendationService.freezeAtKickoffIfNeeded(match.getId());
-        String aiKickoffScore = bettingRecommendationService.kickoffScore(match.getId())
-                .map(score -> score[0] + ":" + score[1])
-                .orElse(null);
+        int[] aiTip = bettingRecommendationService.kickoffScore(match.getId()).orElse(null);
 
         String center = match.getHomeScore() + ":" + match.getAwayScore();
         List<Prediction> predictions = predictionService.getByMatchPublicId(match.getId());
         predictions.sort(Comparator.comparingInt(Prediction::getPoints).reversed());
-        List<Result> results = predictions.stream()
+        List<Result> results = new ArrayList<>();
+        if (aiTip != null) {
+            int aiPoints = PredictionService.computePoints(
+                    ScoringMode.EPL, match.getHomeScore(), match.getAwayScore(), aiTip[0], aiTip[1]);
+            results.add(new Result(Result.AI_LOGIN, aiTip[0] + ":" + aiTip[1], aiPoints, false, true));
+        }
+        results.addAll(predictions.stream()
                 .map(p -> {
                     User user = DaoUtil.USERS.get(p.getUserId());
                     String predict = (p.getHomeScore() != null ? p.getHomeScore() : "") + ":" +
@@ -156,15 +166,14 @@ public class NotificationService {
                     return new Result(user.getLogin().substring(0, 3), predict, p.getPoints(), weekBonus);
                 })
                 .sorted(Comparator.comparingInt(Result::point).reversed().thenComparing(Result::login))
-                .toList();
+                .toList());
 
         String path = htmlImages.createEplResultImage(
                 match.getId(),
                 match.getHomeTeamId(),
                 match.getAwayTeamId(),
                 center,
-                results,
-                aiKickoffScore
+                results
         );
 
         if (path != null) {
@@ -197,7 +206,7 @@ public class NotificationService {
             return;
         }
         Map<String, Integer> usersPoints = predictionService.getWeeklyUsersPoints(weekId);
-        String path = htmlImages.createWeeklyImage(weekId, usersPoints);
+        String path = htmlImages.createWeeklyImage(weekId, usersPoints, aiPointsService.weeklyFinishedPoints(weekId));
         if (path != null) {
             api.sendPhoto(defaultChatId, "Результаты " + weekId + " тура", path, null);
         }
