@@ -425,17 +425,6 @@ html[data-switching] *::after {
     flex-wrap: nowrap;
 }
 
-.leaderboard-item-ai {
-    margin: 2px -8px;
-    padding: 12px 8px;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-
-.leaderboard-item-ai .list-item-codes {
-    color: var(--accent);
-}
-
 .list-item-sub {
     font-size: 13px;
     color: var(--hint);

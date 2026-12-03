@@ -2034,7 +2034,7 @@
         }
         data.entries.forEach((e, i) => {
             const li = document.createElement('li');
-            li.className = 'list-item leaderboard-item' + (e.ai ? ' leaderboard-item-ai' : '');
+            li.className = 'list-item leaderboard-item';
             const clickable = weekId != null;
             li.style.cursor = clickable ? 'pointer' : 'default';
             if (clickable) {
