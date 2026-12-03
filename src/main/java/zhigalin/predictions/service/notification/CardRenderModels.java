@@ -34,8 +34,20 @@ public final class CardRenderModels {
             List<FormChip> homeForm,
             List<FormChip> awayForm,
             List<H2hChip> h2h,
-            boolean weekBonus
-    ) {}
+            boolean weekBonus,
+            String aiScore
+    ) {
+        public ReminderCard(
+                String accent, String badge, String homeCode, String awayCode,
+                String homeLogoSrc, String awayLogoSrc, String kickoff,
+                String homeOdd, String drawOdd, String awayOdd,
+                List<FormChip> homeForm, List<FormChip> awayForm, List<H2hChip> h2h,
+                boolean weekBonus
+        ) {
+            this(accent, badge, homeCode, awayCode, homeLogoSrc, awayLogoSrc, kickoff,
+                    homeOdd, drawOdd, awayOdd, homeForm, awayForm, h2h, weekBonus, null);
+        }
+    }
 
     /** One last-5 entry: opponent crest + score from this team's perspective. */
     public record FormChip(String opponentLogoSrc, String score) {}
@@ -64,11 +76,7 @@ public final class CardRenderModels {
         }
     }
 
-    public record WeeklyCard(int weekId, List<WeeklyRow> rows, Integer aiPoints) {
-        public WeeklyCard(int weekId, List<WeeklyRow> rows) {
-            this(weekId, rows, null);
-        }
-    }
+    public record WeeklyCard(int weekId, List<WeeklyRow> rows) {}
 
     public record WeeklyRow(int place, String login, int points) {}
 

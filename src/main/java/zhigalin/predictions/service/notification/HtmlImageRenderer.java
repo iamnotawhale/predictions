@@ -102,7 +102,13 @@ public class HtmlImageRenderer {
     public String createReminderImage(
             int matchId, int homeTeamId, int awayTeamId, String kickoff, boolean weekBonus
     ) {
-        ReminderCard card = buildReminderCard(matchId, homeTeamId, awayTeamId, kickoff, weekBonus);
+        return createReminderImage(matchId, homeTeamId, awayTeamId, kickoff, weekBonus, null);
+    }
+
+    public String createReminderImage(
+            int matchId, int homeTeamId, int awayTeamId, String kickoff, boolean weekBonus, String aiScore
+    ) {
+        ReminderCard card = buildReminderCard(matchId, homeTeamId, awayTeamId, kickoff, weekBonus, aiScore);
         return renderHtml(CardHtml.buildReminderHtml(card), card.accent());
     }
 
@@ -162,14 +168,27 @@ public class HtmlImageRenderer {
         if (usersPoints == null || usersPoints.isEmpty()) {
             return null;
         }
+        return renderHtml(CardHtml.buildWeeklyHtml(new WeeklyCard(weekId, weeklyRows(usersPoints, aiPoints))), "epl");
+    }
+
+    static List<WeeklyRow> weeklyRows(Map<String, Integer> usersPoints, Integer aiPoints) {
+        Map<String, Integer> points = new LinkedHashMap<>(usersPoints);
+        boolean aiTaken = points.keySet().stream()
+                .anyMatch(login -> login != null && Result.AI_LOGIN.equalsIgnoreCase(login));
+        if (aiPoints != null && !aiTaken) {
+            points.put(Result.AI_LOGIN, aiPoints);
+        }
+        List<Map.Entry<String, Integer>> entries = new ArrayList<>(points.entrySet());
+        entries.sort(Map.Entry.<String, Integer>comparingByValue().reversed()
+                .thenComparing(Map.Entry::getKey));
         List<WeeklyRow> rows = new ArrayList<>();
         int place = 1;
-        for (Map.Entry<String, Integer> e : usersPoints.entrySet()) {
+        for (Map.Entry<String, Integer> e : entries) {
             String login = e.getKey() != null ? e.getKey() : "?";
             String shortLogin = login.length() >= 3 ? login.substring(0, 3) : login;
             rows.add(new WeeklyRow(place++, shortLogin.toUpperCase(Locale.ROOT), e.getValue() != null ? e.getValue() : 0));
         }
-        return renderHtml(CardHtml.buildWeeklyHtml(new WeeklyCard(weekId, rows, aiPoints)), "epl");
+        return rows;
     }
 
     public String createYourPredictImage(Match match, String predictScore) {
@@ -194,7 +213,7 @@ public class HtmlImageRenderer {
     }
 
     private ReminderCard buildReminderCard(
-            int matchId, int homeTeamId, int awayTeamId, String kickoff, boolean weekBonus
+            int matchId, int homeTeamId, int awayTeamId, String kickoff, boolean weekBonus, String aiScore
     ) {
         Team home = DaoUtil.TEAMS.get(homeTeamId);
         Team away = DaoUtil.TEAMS.get(awayTeamId);
@@ -234,7 +253,8 @@ public class HtmlImageRenderer {
                 homeForm,
                 awayForm,
                 h2hChips,
-                weekBonus
+                weekBonus,
+                aiScore
         );
     }
 

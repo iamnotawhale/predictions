@@ -125,6 +125,10 @@ final class CardHtml {
                 + "</div>"
                 + imgClass(card.awayLogoSrc(), "banner-logo")
                 + "</div>"
+                + (card.aiScore() != null && !card.aiScore().isBlank()
+                    ? "<div class=\"ai-tip\"><span class=\"ai-tip-label\">AI</span>"
+                      + "<span class=\"ai-tip-score\">" + escape(card.aiScore()) + "</span></div>"
+                    : "")
                 + "<div class=\"form-band\">"
                 + formHome
                 + "<div class=\"block-label form-mid-label\">last 5</div>"
@@ -201,12 +205,6 @@ final class CardHtml {
                     .append("<div class=\"weekly-place\">").append(row.place()).append("</div>")
                     .append("<div class=\"weekly-login\">").append(escape(row.login())).append("</div>")
                     .append("<div class=\"weekly-pts\">").append(row.points()).append("</div>")
-                    .append("</div>");
-        }
-        if (card.aiPoints() != null) {
-            rows.append("<div class=\"weekly-row weekly-ai\">")
-                    .append("<div class=\"weekly-login\">").append(Result.AI_LOGIN).append("</div>")
-                    .append("<div class=\"weekly-pts\">").append(card.aiPoints()).append("</div>")
                     .append("</div>");
         }
         rows.append("</div>");

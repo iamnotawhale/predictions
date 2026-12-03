@@ -502,6 +502,9 @@ public class NotificationService {
                 String imagePathPlain = null;
                 String imagePathBonus = null;
                 String matchTime = DateTimeFormatter.ofPattern("HH:mm").format(match.getStartsAt());
+                String aiScore = bettingRecommendationService.recommendationForMatch(match.getId())
+                        .map(r -> r.recommendedHome() + ":" + r.recommendedAway())
+                        .orElse(null);
                 for (User user : DaoUtil.USERS.values()) {
                     if (predictedUserIds.contains(user.getId())) {
                         continue;
@@ -519,7 +522,8 @@ public class NotificationService {
                                     match.getHomeTeamId(),
                                     match.getAwayTeamId(),
                                     matchTime,
-                                    true
+                                    true,
+                                    aiScore
                             );
                         }
                         imagePath = imagePathBonus;
@@ -530,7 +534,8 @@ public class NotificationService {
                                     match.getHomeTeamId(),
                                     match.getAwayTeamId(),
                                     matchTime,
-                                    false
+                                    false,
+                                    aiScore
                             );
                         }
                         imagePath = imagePathPlain;

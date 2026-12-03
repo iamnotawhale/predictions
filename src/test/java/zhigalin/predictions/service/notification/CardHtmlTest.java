@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static zhigalin.predictions.service.notification.CardRenderModels.*;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class CardHtmlTest {
@@ -85,19 +87,46 @@ class CardHtmlTest {
     }
 
     @Test
-    void weeklyCardTintsOnlyTopThreeAndShowsAiRow() {
+    void weeklyCardTintsOnlyTopThree() {
         WeeklyCard card = new WeeklyCard(7, List.of(
                 new WeeklyRow(1, "NIK", 12), new WeeklyRow(2, "MAX", 10),
-                new WeeklyRow(3, "ALE", 8), new WeeklyRow(4, "IVA", 5)), 14);
+                new WeeklyRow(3, "ALE", 8), new WeeklyRow(4, "IVA", 5)));
         String html = CardHtml.buildWeeklyHtml(card);
         assertTrue(html.contains("weekly-row p1"));
         assertTrue(html.contains("weekly-row p3"));
         assertFalse(html.contains("p4"));
         assertTrue(html.contains("Результаты 7 тура"));
-        assertTrue(html.contains("<div class=\"weekly-row weekly-ai\"><div class=\"weekly-login\">AI</div>"
-                + "<div class=\"weekly-pts\">14</div></div>"));
-        assertFalse(CardHtml.buildWeeklyHtml(new WeeklyCard(7, List.of()))
-                .contains("<div class=\"weekly-row weekly-ai\">"));
+    }
+
+    @Test
+    void weeklyRowsPlaceAiInTheRanking() {
+        Map<String, Integer> users = new LinkedHashMap<>();
+        users.put("NIK", 12);
+        users.put("MAX", 10);
+        users.put("ALE", 8);
+        users.put("IVA", 5);
+
+        assertEquals(List.of(
+                new WeeklyRow(1, "AI", 14),
+                new WeeklyRow(2, "NIK", 12),
+                new WeeklyRow(3, "MAX", 10),
+                new WeeklyRow(4, "ALE", 8),
+                new WeeklyRow(5, "IVA", 5)), HtmlImageRenderer.weeklyRows(users, 14));
+
+        List<WeeklyRow> withoutAi = HtmlImageRenderer.weeklyRows(users, null);
+        assertEquals(4, withoutAi.size());
+        assertFalse(withoutAi.stream().anyMatch(row -> "AI".equals(row.login())));
+    }
+
+    @Test
+    void weeklyRowsKeepRealAiLoginInsteadOfSyntheticOne() {
+        Map<String, Integer> users = new LinkedHashMap<>();
+        users.put("ai", 3);
+        users.put("bob", 2);
+
+        assertEquals(List.of(
+                new WeeklyRow(1, "AI", 3),
+                new WeeklyRow(2, "BOB", 2)), HtmlImageRenderer.weeklyRows(users, 9));
     }
 
     @Test
@@ -110,6 +139,21 @@ class CardHtmlTest {
         assertTrue(html.contains("<span class=\"badge-bonus reminder-bonus\">"));
         assertEquals(3, count(html, "class=\"odd-cell\""));
         assertTrue(html.contains("2.10"));
+    }
+
+    @Test
+    void reminderCardShowsAiTipWhenPresent() {
+        ReminderCard withAi = new ReminderCard("epl", "PREDICT", "TOT", "AST", "", "", "14:30",
+                "2.10", "3.50", "3.40", List.of(), List.of(), List.of(), false, "1:2");
+        String html = CardHtml.buildReminderHtml(withAi);
+        String tip = "<div class=\"ai-tip\"><span class=\"ai-tip-label\">AI</span>"
+                + "<span class=\"ai-tip-score\">1:2</span></div>";
+        assertTrue(html.contains(tip));
+        assertTrue(html.indexOf(tip) > html.indexOf("match-banner"));
+
+        ReminderCard withoutAi = new ReminderCard("epl", "PREDICT", "TOT", "AST", "", "", "14:30",
+                "2.10", "3.50", "3.40", List.of(), List.of(), List.of(), false);
+        assertFalse(CardHtml.buildReminderHtml(withoutAi).contains(tip));
     }
 
     @Test

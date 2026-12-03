@@ -412,8 +412,8 @@
 - Картинка FT: `HtmlImageRenderer` RESULT (EPL + кубки с разными accent); первой строкой списка — **`AI`** с kickoff-счётом и очками (EPL 4/2/1/−1, кубки 2/1/1/0) из frozen tip; очки ИИ нигде не хранятся, считаются на лету `PredictionService.computePoints`; нет tip — строки нет. Строка `AI h:a` из hero удалена.
 - Mini App кубки: цвета турниров на карточках; категория «Кубки» (карточки турниров, вся FT-история + матчи с сегодня и будущие); live-детали/составы/комментарии через ESPN summary по league slug; live Общий зачёт += provisional cup.
 - Утреннее уведомление «Сегодняшние матчи» / `todaypub`: HTML-карточка (EPL + кубки); отправляется и если в день только кубки.
-- Напоминание без прогноза: HTML `createReminderImage`.
-- Weekly results / «твой прогноз»: тоже `HtmlImageRenderer` (`createWeeklyImage`, `createYourPredictImage`). В сводке тура отдельная строка **`AI`** — сумма его tip-очков по завершённым матчам тура (EPL-режим, без бонуса тура и без −1 за матч без tip); места игроков не сдвигает. Telegram-график очков и JFreeChart удалены (не вызывались).
+- Напоминание без прогноза: HTML `createReminderImage`; под матч-баннером — строка **`AI h:a`** с текущей рекомендацией (`recommendationForMatch`, до заморозки на kickoff), если она есть.
+- Weekly results / «твой прогноз»: тоже `HtmlImageRenderer` (`createWeeklyImage`, `createYourPredictImage`). В сводке тура **`AI` — обычная строка рейтинга со своим местом** (`HtmlImageRenderer.weeklyRows` добавляет его в сортировку по очкам): сумма tip-очков по завершённым матчам тура (EPL-режим, без бонуса тура и без −1 за матч без tip). Telegram-график очков и JFreeChart удалены (не вызывались).
 
 ### Калибровка рекомендатора
 Отчёт (read-only) на проде:

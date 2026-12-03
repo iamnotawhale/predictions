@@ -141,10 +141,10 @@ class HtmlCardPreviewTest {
         ));
         copy(today, outDir.resolve("today-2026-09-17.png"));
 
-        String reminder = renderer.createReminderImage(1557416, 47, 66, "14:30", false);
+        String reminder = renderer.createReminderImage(1557416, 47, 66, "14:30", false, "1:2");
         copy(reminder, outDir.resolve("reminder-epl.png"));
         copy(reminder, outDir.resolve("reminder-tot-ast-today.png"));
-        copy(renderer.createReminderImage(1557416, 47, 66, "14:30", true),
+        copy(renderer.createReminderImage(1557416, 47, 66, "14:30", true, "1:2"),
                 outDir.resolve("reminder-tot-ast-week-bonus.png"));
 
         List<Result> results = List.of(
