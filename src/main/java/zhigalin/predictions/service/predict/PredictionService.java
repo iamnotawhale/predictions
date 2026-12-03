@@ -370,6 +370,10 @@ public class PredictionService {
         return predictionDao.findAllByWeekIdAndUserTelegramId(weekId, telegramId);
     }
 
+    public List<MatchPrediction> getAllWeeklyPredictionsByUserId(int weekId, int userId) {
+        return predictionDao.findAllByWeekIdAndUserId(weekId, userId);
+    }
+
     public List<Integer> getPredictableWeeksByUserTelegramId(String telegramId) {
         return predictionDao.findPredictableWeeksByUserTelegramId(telegramId);
     }

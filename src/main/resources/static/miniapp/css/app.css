@@ -426,8 +426,8 @@ html[data-switching] *::after {
 }
 
 .leaderboard-item-ai {
-    padding-left: 10px;
-    padding-right: 10px;
+    margin: 2px -8px;
+    padding: 12px 8px;
     border-radius: 10px;
     background: color-mix(in srgb, var(--accent) 12%, transparent);
 }

@@ -231,6 +231,7 @@
             }
         },
         leaderboardMode: '',
+        weekReviewModalOpened: false,
         chartLoaded: false,
         chartData: null,
         chartActiveLogin: null,
@@ -2034,7 +2035,11 @@
         data.entries.forEach((e, i) => {
             const li = document.createElement('li');
             li.className = 'list-item leaderboard-item' + (e.ai ? ' leaderboard-item-ai' : '');
-            li.style.cursor = 'default';
+            const clickable = weekId != null;
+            li.style.cursor = clickable ? 'pointer' : 'default';
+            if (clickable) {
+                li.addEventListener('click', () => openUserWeekReview(e.login, weekId));
+            }
             const shownPoints = e.provisionalPoints != null ? e.provisionalPoints : e.points;
             const liveMeta = e.provisionalPoints != null && data.liveActive
                 ? '<span class="leaderboard-live-meta">база ' + e.points
@@ -2482,29 +2487,62 @@
                 list.innerHTML = '<li class="empty-state">Нет матчей</li>';
                 return;
             }
-            data.items.forEach((item) => {
-                const li = document.createElement('li');
-                li.className = 'list-item review-item';
-                li.style.cursor = 'default';
-                const actual = (item.homeScore ?? '-') + ':' + (item.awayScore ?? '-');
-                const pred = item.hasPrediction
-                    ? ((item.predictHome ?? '-') + ':' + (item.predictAway ?? '-'))
-                    : '—';
-                const pts = item.points == null ? '—' : String(item.points);
-                const ai = (item.recommendedHome != null && item.recommendedAway != null)
-                    ? (' · AI ' + item.recommendedHome + ':' + item.recommendedAway)
-                    : '';
-                li.innerHTML =
-                    '<div class="list-item-main">' +
-                    '<div class="list-item-title">' + escapeHtml(item.homeCode) + ' — ' + escapeHtml(item.awayCode) + '</div>' +
-                    '<div class="list-item-sub">факт ' + actual + ' · прогноз ' + pred + ai + '</div>' +
-                    '</div>' +
-                    '<span class="pts">' + pts + '</span>';
-                list.appendChild(li);
-            });
+            data.items.forEach((item) => list.appendChild(renderWeekReviewItem(item)));
             if (animate) playEntrance(list);
         } catch (_) {
             card.classList.add('hidden');
+        }
+    }
+
+    function renderWeekReviewItem(item) {
+        const li = document.createElement('li');
+        li.className = 'list-item review-item';
+        li.style.cursor = 'default';
+        const actual = (item.homeScore ?? '-') + ':' + (item.awayScore ?? '-');
+        const pred = item.hasPrediction
+            ? ((item.predictHome ?? '-') + ':' + (item.predictAway ?? '-'))
+            : '—';
+        const pts = item.points == null ? '—' : String(item.points);
+        const ai = (item.recommendedHome != null && item.recommendedAway != null)
+            ? (' · AI ' + item.recommendedHome + ':' + item.recommendedAway)
+            : '';
+        li.innerHTML =
+            '<div class="list-item-main">' +
+            '<div class="list-item-title">' + escapeHtml(item.homeCode) + ' — ' + escapeHtml(item.awayCode) + '</div>' +
+            '<div class="list-item-sub">факт ' + actual + ' · прогноз ' + pred + ai + '</div>' +
+            '</div>' +
+            '<span class="pts">' + pts + '</span>';
+        return li;
+    }
+
+    function openUserWeekReview(login, weekId) {
+        state.weekReviewModalOpened = true;
+        $('#week-review-modal-title').textContent = login + ' · ' + weekId + ' тур';
+        const list = $('#week-review-modal-list');
+        list.innerHTML = '<li class="empty-state">Загрузка…</li>';
+        $('#week-review-modal').classList.remove('hidden');
+        tg.BackButton.show();
+        api('/weeks/' + weekId + '/review?login=' + encodeURIComponent(login))
+            .then((data) => {
+                $('#week-review-modal-title').textContent =
+                    login + ' · ' + weekId + ' тур · ' + data.totalPoints + ' очк.';
+                list.innerHTML = '';
+                if (!data.items.length) {
+                    list.innerHTML = '<li class="empty-state">Нет матчей</li>';
+                    return;
+                }
+                data.items.forEach((item) => list.appendChild(renderWeekReviewItem(item)));
+            })
+            .catch((e) => {
+                list.innerHTML = '<li class="empty-state">' + escapeHtml(e.message || 'Ошибка загрузки') + '</li>';
+            });
+    }
+
+    function closeWeekReviewModal() {
+        hideModal($('#week-review-modal'));
+        state.weekReviewModalOpened = false;
+        if (shouldHideBackButton()) {
+            tg.BackButton.hide();
         }
     }
 
@@ -3313,6 +3351,7 @@
             && !state.teamModalOpened
             && !state.profileTeamModalOpened
             && !state.h2hModalOpened
+            && !state.weekReviewModalOpened
             && !state.aiModalOpened
             && !state.predictWeekOpened
             && !state.predictCupsOpened
@@ -4997,6 +5036,13 @@
         $('#team-modal-close').addEventListener('click', closeTeamModal);
         $('#profile-team-modal-close').addEventListener('click', closeProfileTeamModal);
         $('#h2h-modal-close').addEventListener('click', closeH2hModal);
+        const weekReviewModal = $('#week-review-modal');
+        if (weekReviewModal) {
+            $('#week-review-modal-close').addEventListener('click', closeWeekReviewModal);
+            weekReviewModal.addEventListener('click', (e) => {
+                if (e.target === weekReviewModal) closeWeekReviewModal();
+            });
+        }
         wireMatchHeaderTeamTaps();
         const playerModalClose = $('#player-modal-close');
         if (playerModalClose) playerModalClose.addEventListener('click', closePlayerModal);
@@ -5036,6 +5082,10 @@
             }
             if (state.aiModalOpened) {
                 closeAiModal();
+                return;
+            }
+            if (state.weekReviewModalOpened) {
+                closeWeekReviewModal();
                 return;
             }
             if (state.h2hModalOpened) {

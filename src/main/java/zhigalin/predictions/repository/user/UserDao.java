@@ -47,6 +47,18 @@ public class UserDao {
         }
     }
 
+    public User findByLogin(String login) {
+        try {
+            String sql = """
+                    SELECT * FROM users WHERE LOWER(login) = LOWER(?)
+                    """;
+            return DaoUtil.getNullableResult(() -> jdbcTemplate.queryForObject(sql, new UserMapper(), login));
+        } catch (Exception e) {
+            serverLogger.error(e.getMessage());
+            return null;
+        }
+    }
+
     public void updateBettingRecommenderEnabled(String telegramId, boolean enabled) {
         jdbcTemplate.update(
                 "UPDATE users SET betting_recommender_enabled = ? WHERE telegram_id = ?",

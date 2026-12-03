@@ -533,6 +533,28 @@ public class PredictionDao {
         }
     }
 
+    public List<MatchPrediction> findAllByWeekIdAndUserId(int weekId, int userId) {
+        try {
+            String sql = """
+                    SELECT m.home_team_id, m.away_team_id, m.home_score, m.away_score, m.id, m.result,
+                       m.status, m.week_id, m.starts_at,
+                       p.user_id, p.home_score as predict_hts, p.away_score as predict_ats, p.points
+                    FROM match m
+                    JOIN predict p ON m.id = p.match_id
+                    WHERE m.week_id = :weekId AND p.user_id = :userId
+                    ORDER BY m.starts_at, m.id
+                    """;
+            MapSqlParameterSource params = new MapSqlParameterSource();
+            params.addValue("weekId", weekId);
+            params.addValue("userId", userId);
+            return DaoUtil.getNullableResult(() -> namedParameterJdbcTemplate.query(sql, params, new MatchPredictionMapper()));
+        } catch (Exception e) {
+            panicSender.sendPanic("Error finding all by week id and user", e);
+            serverLogger.error(e.getMessage());
+            return List.of();
+        }
+    }
+
     public List<Points> getAllPointsByUsers() {
         try {
             String sql = """

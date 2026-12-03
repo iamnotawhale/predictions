@@ -757,10 +757,72 @@ public class MiniAppService {
         );
     }
 
-    public WeekReviewResponse weekReview(String telegramId, int weekId) {
-        requireUser(telegramId);
+    public WeekReviewResponse weekReviewForLogin(String telegramId, int weekId, String login) {
+        User caller = requireUser(telegramId);
+        if (login == null || login.isBlank()) {
+            return weekReviewFor(caller, weekId);
+        }
+        if (login.equalsIgnoreCase(caller.getLogin())) {
+            return finishedOnly(weekReviewFor(caller, weekId));
+        }
+        if (Result.AI_LOGIN.equalsIgnoreCase(login)) {
+            return finishedOnly(aiWeekReview(weekId));
+        }
+        User target = userService.findByLogin(login);
+        if (target == null) {
+            throw new MiniAppException(404, "Пользователь не найден");
+        }
+        return finishedOnly(weekReviewFor(target, weekId));
+    }
+
+    private static WeekReviewResponse finishedOnly(WeekReviewResponse review) {
+        List<WeekReviewItem> items = review.items().stream()
+                .filter(item -> MatchStatus.isFinished(item.status()))
+                .toList();
+        int total = items.stream().mapToInt(item -> item.points() != null ? item.points() : 0).sum();
+        return new WeekReviewResponse(review.weekId(), total, items);
+    }
+
+    private WeekReviewResponse aiWeekReview(int weekId) {
         List<Match> matches = matchService.findAllByWeekId(weekId);
-        Map<Integer, Prediction> predictions = predictionService.getAllWeeklyPredictionsByUserTelegramId(weekId, telegramId)
+        Map<Integer, int[]> tips = bettingRecommendationService.kickoffScoresByMatchIds(
+                matches.stream().map(Match::getId).toList());
+        List<WeekReviewItem> items = new ArrayList<>();
+        int total = 0;
+        for (Match match : matches) {
+            int[] tip = tips.get(match.getId());
+            boolean hasPrediction = tip != null;
+            Integer pts = null;
+            if (hasPrediction && (MatchStatus.isFinished(match.getStatus()) || MatchStatus.isLiveLike(match))
+                    && match.getHomeScore() != null && match.getAwayScore() != null) {
+                pts = PredictionService.computePoints(
+                        ScoringMode.EPL, match.getHomeScore(), match.getAwayScore(), tip[0], tip[1]);
+            }
+            if (pts != null) {
+                total += pts;
+            }
+            items.add(new WeekReviewItem(
+                    match.getId(),
+                    teamCode(match.getHomeTeamId()),
+                    teamCode(match.getAwayTeamId()),
+                    match.getStatus(),
+                    match.getHomeScore(),
+                    match.getAwayScore(),
+                    hasPrediction ? tip[0] : null,
+                    hasPrediction ? tip[1] : null,
+                    pts,
+                    hasPrediction,
+                    null,
+                    null,
+                    null
+            ));
+        }
+        return new WeekReviewResponse(weekId, total, items);
+    }
+
+    private WeekReviewResponse weekReviewFor(User user, int weekId) {
+        List<Match> matches = matchService.findAllByWeekId(weekId);
+        Map<Integer, Prediction> predictions = predictionService.getAllWeeklyPredictionsByUserId(weekId, user.getId())
                 .stream()
                 .collect(Collectors.toMap(
                         mp -> mp.match().getId(),

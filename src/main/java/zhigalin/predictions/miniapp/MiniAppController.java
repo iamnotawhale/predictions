@@ -461,9 +461,10 @@ public class MiniAppController {
     @GetMapping("/weeks/{weekId}/review")
     public WeekReviewResponse weekReview(
             @RequestHeader(value = "X-Telegram-Init-Data", required = false) String initData,
-            @PathVariable int weekId
+            @PathVariable int weekId,
+            @RequestParam(value = "login", required = false) String login
     ) {
-        return miniAppService.weekReview(requireTelegramId(initData), weekId);
+        return miniAppService.weekReviewForLogin(requireTelegramId(initData), weekId, login);
     }
 
     @GetMapping("/chart")

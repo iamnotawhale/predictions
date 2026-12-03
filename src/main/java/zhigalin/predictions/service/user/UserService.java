@@ -23,6 +23,10 @@ public class UserService {
         return userDao.findByTelegramId(telegramId);
     }
 
+    public User findByLogin(String login) {
+        return userDao.findByLogin(login);
+    }
+
     public void updateBettingRecommenderEnabled(String telegramId, boolean enabled) {
         userDao.updateBettingRecommenderEnabled(telegramId, enabled);
     }
